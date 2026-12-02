@@ -14,7 +14,7 @@ App.pages.more = {
       row('#/orders', '訂單', '客製訂單、狀態、到期提醒、結案') +
       row('#/customers', '客人', '客人資料、購買紀錄與偏好') +
       row('#/stats', '統計', '任意期間、關鍵字查詢、毛利率、排行、通路') +
-      row('#/settings', '設定', '時薪、定價倍率、通路手續費、提醒時間') +
+      row('#/settings', '設定', '時薪、定價倍率、類別代號、通路手續費、提醒時間') +
       row('#/chat', '聊天測試', '試用 LINE 聊天快速記錄（一句話記帳）') +
       '<div class="hint mt">登入方式：' + UI.esc(modeText) + (App.data.me && App.data.me.alias ? '・' + UI.esc(App.data.me.alias) : '') + '</div>'
     );
@@ -75,6 +75,9 @@ App.pages.settings = {
         '<datalist id="model-list"></datalist><div class="hint">目前的模型忙碌或下架時，會自動改用其他 flash 模型。</div>') +
       '<button class="btn primary block" data-savecfg>儲存</button>' +
       '<div class="hint">時薪變更只影響之後的生產；已記錄的作品成本不變。</div></div>' +
+      '<div class="section-title">商品類別代號</div><div data-cat></div>' +
+      '<button class="btn ghost block" data-addcat>＋ 新增類別</button>' +
+      '<div class="hint">生產時依配方的分類自動編號：代號-年份+流水號，例如小髮夾 SHC 在 2026 年第一個是 SHC-2026001。</div>' +
       '<div class="section-title">通路與手續費</div><div data-ch></div>' +
       '<button class="btn ghost block" data-addch>＋ 新增通路</button>' +
       '<div class="hint">手續費 = 售價 × 費率 + 每筆固定費用。請依各平台最新公告填寫。</div>' +
@@ -87,6 +90,8 @@ App.pages.settings = {
         '<button class="btn danger block" data-logout>移除這台裝置的開發金鑰</button></div>' : '')
     );
     self.drawChannels();
+    self.drawCategories();
+    m.querySelector('[data-addcat]').onclick = function () { self.editCategory(null); };
     if (Api.mode !== 'mock') self.loadMembers();
     if (Api.mode !== 'mock') {
       // 填入這把金鑰可用的模型，方便挑選
@@ -231,6 +236,55 @@ App.pages.settings = {
     el.querySelectorAll('[data-i]').forEach(function (it) {
       it.onclick = function () { self.editChannel(App.data.channels[+it.getAttribute('data-i')]); };
     });
+  },
+
+  drawCategories: function () {
+    var self = this;
+    var el = document.querySelector('[data-cat]');
+    if (!el) return;
+    var list = App.data.categories || [];
+    var year = UI.today().slice(0, 4);
+    el.innerHTML = list.length ? list.map(function (c, i) {
+      var next = c.code ? App.nextSerial(c.code, year) : '';
+      return '<div class="item" data-ci="' + i + '"><div class="body"><div class="name">' + UI.esc(c.category) +
+        (c.code ? '<span class="badge">' + UI.esc(c.code) + '</span>' : '<span class="badge red">未設代號</span>') + '</div>' +
+        '<div class="sub">' + c.products + ' 個配方' + (next ? '・下一個編號 ' + UI.esc(next) : '') + '</div></div>' + ICONS.chev + '</div>';
+    }).join('') : '<div class="card muted" style="text-align:center">還沒有類別</div>';
+    el.querySelectorAll('[data-ci]').forEach(function (it) {
+      it.onclick = function () { self.editCategory(list[+it.getAttribute('data-ci')]); };
+    });
+  },
+
+  editCategory: function (c) {
+    var self = this;
+    var isNew = !c;
+    var registered = c && c.code;
+    c = c || { category: '', code: '', note: '' };
+    var sh = UI.sheet({
+      title: isNew ? '新增類別' : c.category,
+      body: '<div class="card">' +
+        (isNew ? UI.field('類別名稱', UI.text('category', '', 'placeholder="例如：小髮夾"')) : '') +
+        UI.field('代號（英文）', UI.text('code', c.code, 'placeholder="例如：SHC" autocapitalize="characters" style="text-transform:uppercase"') +
+          '<div class="hint">改代號只影響之後的生產，已編好的編號不會變。</div>') +
+        UI.field('備註', UI.text('note', c.note)) + '</div>',
+      foot: (registered ? '<button class="btn danger" data-del>刪除代號</button>' : '') + '<button class="btn primary" data-save>儲存</button>'
+    });
+    sh.el.querySelector('[data-save]').onclick = function () {
+      var f = UI.formData(sh.body);
+      App.run('category.save', { category: isNew ? f.category : c.category, code: f.code, note: f.note }).then(function () {
+        sh.close();
+        UI.toast('已儲存', 'ok');
+        self.drawCategories();
+      });
+    };
+    var del = sh.el.querySelector('[data-del]');
+    if (del) del.onclick = function () {
+      App.run('category.save', { category: c.category, delete: true }).then(function () {
+        sh.close();
+        UI.toast('已刪除「' + c.category + '」的代號', 'ok');
+        self.drawCategories();
+      });
+    };
   },
 
   editChannel: function (c) {

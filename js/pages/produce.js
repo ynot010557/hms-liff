@@ -5,7 +5,7 @@ App.pages.produce = {
   render: function (r) {
     var self = this;
     self.state = {
-      product_id: '', oneoff: false, name: '', qty: '1', hours: '', date: UI.today(),
+      product_id: '', oneoff: false, name: '', category: '', serial: '', qty: '1', hours: '', date: UI.today(),
       price: '', priceTouched: false, status: '待售', note: '', lines: [], custom: false, order: null
     };
     if (r.q.p && App.idx.products[r.q.p]) self.setProduct(r.q.p);
@@ -71,6 +71,12 @@ App.pages.produce = {
         UI.field('工時', '<div class="unit-input">' + UI.numInput('data-k="hours" placeholder="0"', s.hours) + '<span class="u">小時</span></div>') +
         '</div>' +
         UI.field('完成日期', '<input class="input" type="date" data-k="date" value="' + UI.esc(s.date) + '">') +
+        (s.oneoff ? UI.field('分類', '<select class="input" data-k="category"><option value="">（不分類）</option>' +
+          (App.data.categories || []).filter(function (c) { return c.code; }).map(function (c) {
+            return '<option value="' + UI.esc(c.category) + '"' + (c.category === s.category ? ' selected' : '') + '>' + UI.esc(c.category) + '（' + UI.esc(c.code) + '）</option>';
+          }).join('') + '</select>') : '') +
+        UI.field('編號', '<input class="input" data-k="serial" value="' + UI.esc(s.serial) + '" autocomplete="off" style="text-transform:uppercase">' +
+          '<div class="hint" data-serialhint></div>') +
         '</div>' +
         '<div class="section-title"><span>用料（會從庫存扣除）</span>' +
         (s.custom && p ? '<a href="javascript:void 0" data-reset>依配方重算</a>' : '') + '</div>' +
@@ -104,8 +110,11 @@ App.pages.produce = {
         if (k === 'qty' && !s.custom && p) { self.genLines(); self.drawLines(); }
         if (k === 'qty' || k === 'hours') self.drawCost();
         if (k === 'name') self.drawBar();
+        if (k === 'date' || k === 'category' || k === 'serial') self.serialHint();
       });
+      if (el.tagName === 'SELECT') el.addEventListener('change', function () { s[k] = el.value; self.serialHint(); });
     });
+    self.serialHint();
     var add = m.querySelector('[data-addline]');
     if (add) add.onclick = function () {
       App.pickComponent(s.product_id).then(function (it) {
@@ -119,6 +128,32 @@ App.pages.produce = {
     };
     if (p || s.oneoff) self.drawLines();
     self.drawBar();
+  },
+
+  /** 自動編號（空白時使用）；沒有代號時回傳空字串 */
+  autoSerial: function () {
+    var s = this.state, p = this.product();
+    var code = App.codeFor(p ? p.category : s.category);
+    var year = (s.date || UI.today()).slice(0, 4);
+    return code && /^\d{4}$/.test(year) ? App.nextSerial(code, year) : '';
+  },
+
+  serialHint: function () {
+    var s = this.state, p = this.product();
+    var input = document.querySelector('[data-k="serial"]');
+    var hint = document.querySelector('[data-serialhint]');
+    if (!input || !hint) return;
+    var auto = this.autoSerial();
+    input.placeholder = auto || '可自行輸入，例如 SHC-2026001';
+    if (s.serial.trim()) {
+      hint.textContent = '使用自訂編號。清空就改回自動編號' + (auto ? ' ' + auto : '') + '。';
+    } else if (auto) {
+      hint.textContent = '空白時自動編號 ' + auto + '，也可以自己改。';
+    } else {
+      var cat = p ? p.category : s.category;
+      hint.innerHTML = (cat ? '「' + UI.esc(cat) + '」還沒有代號' : (p ? '這個配方沒有分類' : '沒有選分類')) +
+        '，不會自動編號。<a href="#/settings">設定類別代號</a>';
+    }
   },
 
   pickProduct: function () {
@@ -253,7 +288,8 @@ App.pages.produce = {
     });
     var isHalf = p && p.type === '半成品';
     var price = s.price === '' ? (isHalf ? 0 : c.sugg) : UI.n(s.price);
-    var html = '<b>' + UI.esc(name) + ' × ' + UI.qty(s.qty) + ' ' + UI.esc(unit) + '</b><br>' +
+    var serial = s.serial.trim().toUpperCase() || self.autoSerial();
+    var html = '<b>' + (serial ? UI.esc(serial) + ' ' : '') + UI.esc(name) + ' × ' + UI.qty(s.qty) + ' ' + UI.esc(unit) + '</b><br>' +
       '扣料：' + (s.lines.filter(function (l) { return UI.n(l.qty) > 0; }).map(function (l) {
         var info = App.compInfo(l.component_type, l.component_id);
         return UI.esc(info.name) + ' ' + UI.qty(l.qty) + ' ' + UI.esc(info.unit);
@@ -267,13 +303,14 @@ App.pages.produce = {
       if (!yes) return;
       App.run('work.create', {
         product_id: s.product_id || undefined, name: p ? undefined : s.name.trim(),
+        serial: s.serial.trim() || undefined, category: p ? undefined : (s.category || undefined),
         qty: s.qty, hours: s.hours || 0, finished_date: s.date, note: s.note,
         price: isHalf ? 0 : price, work_status: s.status, order_id: s.order && !isHalf ? s.order.order_id : undefined,
         items: s.lines.filter(function (l) { return UI.n(l.qty) > 0; }).map(function (l) {
           return { component_type: l.component_type, component_id: l.component_id, qty: l.qty };
         })
       }).then(function (w) {
-        UI.toast(w.work_id + ' ' + w.name + ' × ' + UI.qty(w.qty) + ' 完成，每' + unit + '成本 ' + UI.cost(w.unit_cost), 'ok');
+        UI.toast((w.serial || w.work_id) + ' ' + w.name + ' × ' + UI.qty(w.qty) + ' 完成，每' + unit + '成本 ' + UI.cost(w.unit_cost), 'ok');
         location.replace(s.order && !isHalf ? '#/order/' + encodeURIComponent(s.order.order_id) : (isHalf ? '#/recipes' : '#/sales'));
       });
     });

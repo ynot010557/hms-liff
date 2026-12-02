@@ -62,6 +62,7 @@ App.pages.records = {
       var half = r.work_status === '完成';
       body = '<div class="card"><b>' + UI.esc(x.title) + '</b><div class="hint">材料 ' + UI.money(r.material_cost) + ' + 工時 ' + UI.money(r.labor_cost) +
         ' = ' + UI.money(r.total_cost) + '。用料要改請刪除後重新生產。</div></div><div class="card">' +
+        UI.field('編號', UI.text('serial', r.serial || '', 'placeholder="例如 SHC-2026001" autocomplete="off" style="text-transform:uppercase"')) +
         (half ? '' : '<div class="grid2">' + UI.field('定價', UI.numInput('name="price" inputmode="numeric"', r.price)) +
           UI.field('狀態', '<select class="input" name="work_status">' + ['製作中', '待售', '已售'].map(function (s) {
             return '<option' + (s === r.work_status ? ' selected' : '') + '>' + s + '</option>';

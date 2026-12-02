@@ -59,10 +59,11 @@ var App = {
 
   setData: function (d, fromCache) {
     // 舊版快取或舊版後端可能缺少欄位，補上預設值避免畫面壞掉
-    ['materials', 'products', 'works', 'customers', 'channels', 'stores', 'orders', 'due_orders', 'low_stock'].forEach(function (k) {
+    ['materials', 'products', 'works', 'customers', 'channels', 'stores', 'orders', 'due_orders', 'low_stock', 'categories'].forEach(function (k) {
       if (!Array.isArray(d[k])) d[k] = [];
     });
     d.config = d.config || {};
+    d.serial_max = d.serial_max || {};
     d.month = d.month || { month: '', revenue: 0, profit: 0, count: 0 };
     App.data = d;
     App.idx.materials = App.index(d.materials, 'material_id');
@@ -73,6 +74,19 @@ var App = {
       try { localStorage.setItem(App.CACHE_KEY, JSON.stringify(d)); } catch (e) { /* 空間不足時略過 */ }
     }
     document.title = (d.config && d.config.brand_name ? d.config.brand_name : '編織手作') + '管理';
+  },
+
+  /** 類別代號（沒設定時回傳空字串） */
+  codeFor: function (category) {
+    var c = (App.data.categories || []).filter(function (x) { return x.category === category; })[0];
+    return c ? c.code : '';
+  },
+
+  /** 下一個編號，例如 SHC-2026001（與後端 CategoryService.nextSerial 相同規則） */
+  nextSerial: function (code, year) {
+    var prefix = code + '-' + year;
+    var n = ((App.data.serial_max || {})[prefix] || 0) + 1;
+    return prefix + (n < 1000 ? ('00' + n).slice(-3) : String(n));
   },
 
   index: function (arr, key) {

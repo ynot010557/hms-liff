@@ -171,7 +171,7 @@ App.pages.order = {
   workBlock: function (o, closed) {
     var w = o.work_id ? App.idx.works[o.work_id] : null;
     if (o.work_id) {
-      var name = w ? w.name : o.work_id;
+      var name = w ? (w.serial ? w.serial + ' ' : '') + w.name : o.work_id;
       return '<div class="item" style="cursor:default">' + UI.thumb(name, w && w.photo_url) + '<div class="body"><div class="name">' + UI.esc(name) + '</div>' +
         '<div class="sub">' + UI.esc(o.work_id) + (w ? '・成本 ' + UI.cost(w.unit_cost) + '・' + UI.esc(w.work_status) : '') + '</div></div>' +
         (closed ? '' : '<button class="btn sm" data-unbind>解除</button>') + '</div>';
@@ -190,7 +190,7 @@ App.pages.order = {
     UI.pick({
       title: '選擇作品',
       items: App.data.works.filter(function (w) { return w.work_status !== '完成' && w.remaining > 0 && !bound[w.work_id]; }).map(function (w) {
-        return { id: w.work_id, name: w.name, photo: w.photo_url, sub: UI.esc(w.work_id) + '・剩 ' + UI.qty(w.remaining) + '・成本 ' + UI.cost(w.unit_cost), search: w.name + ' ' + w.work_id };
+        return { id: w.work_id, name: (w.serial ? w.serial + ' ' : '') + w.name, photo: w.photo_url, sub: UI.esc(w.work_id) + '・剩 ' + UI.qty(w.remaining) + '・成本 ' + UI.cost(w.unit_cost), search: w.name + ' ' + w.work_id + ' ' + (w.serial || '') };
       }),
       emptyText: '沒有可綁定的作品'
     }).then(function (it) {

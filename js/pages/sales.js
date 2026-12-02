@@ -5,7 +5,7 @@ App.pages.sales = {
   workItem: function (w) {
     var p = App.idx.products[w.product_id];
     return '<a class="item" href="#/sell?w=' + encodeURIComponent(w.work_id) + '">' + UI.thumb(w.name, w.photo_url || (p && p.photo_url)) +
-      '<div class="body"><div class="name">' + UI.esc(w.name) + (w.work_status === '製作中' ? '<span class="badge">製作中</span>' : '') + '</div>' +
+      '<div class="body"><div class="name">' + (w.serial ? '<b>' + UI.esc(w.serial) + '</b> ' : '') + UI.esc(w.name) + (w.work_status === '製作中' ? '<span class="badge">製作中</span>' : '') + '</div>' +
       '<div class="sub">' + UI.esc(w.work_id) + '・剩 ' + UI.qty(w.remaining) + ' ' + UI.esc(p ? p.unit : '個') + '・成本 ' + UI.cost(w.unit_cost) + '</div></div>' +
       '<div class="right"><div class="big">' + UI.money(w.price) + '</div><div class="sub">定價</div></div></a>';
   },
@@ -29,7 +29,7 @@ App.pages.sales = {
     var q = this.q.trim().toLowerCase();
     var rows = App.data.works.filter(function (w) {
       return (w.work_status === '待售' || w.work_status === '製作中') && w.remaining > 0 &&
-        (!q || (w.name + ' ' + w.work_id).toLowerCase().indexOf(q) >= 0);
+        (!q || (w.name + ' ' + w.work_id + ' ' + (w.serial || '')).toLowerCase().indexOf(q) >= 0);
     });
     m.querySelector('[data-list]').innerHTML = rows.length ? rows.map(this.workItem).join('')
       : '<div class="empty">' + (q ? '沒有符合的作品' : '目前沒有待售作品。<br>先到「生產」記錄完成的作品。') + '</div>';
@@ -69,9 +69,9 @@ App.pages.sell = {
       items: self.forSale().map(function (w) {
         var p = App.idx.products[w.product_id];
         return {
-          id: w.work_id, name: w.name, photo: w.photo_url || (p && p.photo_url),
+          id: w.work_id, name: (w.serial ? w.serial + ' ' : '') + w.name, photo: w.photo_url || (p && p.photo_url),
           sub: UI.esc(w.work_id) + '・剩 ' + UI.qty(w.remaining) + '・成本 ' + UI.cost(w.unit_cost),
-          right: '<div class="big">' + UI.money(w.price) + '</div>', search: w.name + ' ' + w.work_id
+          right: '<div class="big">' + UI.money(w.price) + '</div>', search: w.name + ' ' + w.work_id + ' ' + (w.serial || '')
         };
       }),
       emptyText: '沒有待售作品，請先記錄生產'
@@ -121,7 +121,7 @@ App.pages.sell = {
       var w = App.idx.works[l.work_id];
       var p = App.idx.products[w.product_id];
       return '<div class="line" data-i="' + i + '"><div class="head">' + UI.thumb(w.name, w.photo_url || (p && p.photo_url), 'sm') +
-        '<div class="body"><div class="name">' + UI.esc(w.name) + '</div><div class="sub">' + UI.esc(w.work_id) + '・剩 ' + UI.qty(w.remaining) + '・成本 ' + UI.cost(w.unit_cost) + '</div></div>' +
+        '<div class="body"><div class="name">' + (w.serial ? '<b>' + UI.esc(w.serial) + '</b> ' : '') + UI.esc(w.name) + '</div><div class="sub">' + UI.esc(w.work_id) + '・剩 ' + UI.qty(w.remaining) + '・成本 ' + UI.cost(w.unit_cost) + '</div></div>' +
         '<button class="icon-btn x" data-rm aria-label="移除">' + ICONS.close + '</button></div>' +
         '<div class="grid2 mt">' +
         UI.field('數量', UI.numInput('data-f="qty"', l.qty)) +

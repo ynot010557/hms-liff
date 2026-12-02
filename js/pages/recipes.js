@@ -71,8 +71,9 @@ App.pages.recipe = {
       }).join('') + '</div><div class="hint">' + (s.type === '半成品' ? '半成品（例如先勾好的花片）有自己的庫存，可以被其他配方使用。' : '成品是拿來賣的作品。') + '</div>') +
       '<div class="grid2">' +
       UI.field('單位', UI.text('unit', s.unit, 'placeholder="個、對、頂" data-k="unit"')) +
-      UI.field('分類', UI.text('category', s.category, 'placeholder="耳環、帽子" data-k="category"')) +
-      '</div>' +
+      UI.field('分類', UI.text('category', s.category, 'placeholder="小髮夾、帽子" data-k="category" list="cat-list" autocomplete="off"') +
+        '<datalist id="cat-list">' + (App.data.categories || []).map(function (c) { return '<option value="' + UI.esc(c.category) + '">' + UI.esc(c.code); }).join('') + '</datalist>') +
+      '</div><div class="hint" data-cathint></div>' +
       (s.type === '成品' ? UI.field('定價（每' + (s.unit || '個') + '）', UI.numInput('data-k="default_price" placeholder="可先空白"', s.default_price || '')) : '') +
       '</div>' +
       '<div class="section-title">用料（做 1 ' + UI.esc(s.unit || '個') + '）</div>' +
@@ -87,6 +88,7 @@ App.pages.recipe = {
         '<button class="btn danger" style="flex:1" data-del>刪除配方</button></div>')
     );
     self.drawItems();
+    self.catHint();
     UI.bindPhoto(m, function (url) { s.photo_url = url; });
     var purl = m.querySelector('input[name="photo_url"]'); // 模擬模式的照片網址欄位
     if (purl) purl.addEventListener('input', function () { s.photo_url = purl.value; });
@@ -94,6 +96,7 @@ App.pages.recipe = {
     m.querySelectorAll('[data-k]').forEach(function (el) {
       el.addEventListener('input', function () {
         s[el.getAttribute('data-k')] = el.value;
+        if (el.getAttribute('data-k') === 'category') self.catHint();
         if (el.getAttribute('data-k') === 'unit') {
           var t = m.querySelector('.section-title');
           if (t) t.textContent = '用料（做 1 ' + (s.unit || '個') + '）';
@@ -126,6 +129,16 @@ App.pages.recipe = {
         });
     };
     self.drawBar();
+  },
+
+  catHint: function () {
+    var el = document.querySelector('[data-cathint]');
+    if (!el) return;
+    var cat = (this.state.category || '').trim();
+    var code = App.codeFor(cat);
+    el.innerHTML = !cat ? '設定分類與代號後，生產時會自動編號。' :
+      code ? '代號 ' + UI.esc(code) + '，生產時自動編號，例如 ' + UI.esc(App.nextSerial(code, UI.today().slice(0, 4))) :
+      '「' + UI.esc(cat) + '」還沒有代號，生產時不會自動編號。<a href="#/settings">到設定新增代號</a>';
   },
 
   drawItems: function () {
