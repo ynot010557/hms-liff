@@ -95,6 +95,11 @@ App.pages.settings = {
         '<div class="kv"><span class="k">LINE 存取權杖</span><span class="v">' + ok(r.line_ready.token) + '</span></div>' +
         '<div class="kv"><span class="k">LINE Webhook 密碼</span><span class="v">' + ok(r.line_ready.webhook) + '</span></div>' +
         '<div class="kv"><span class="k">Gemini 金鑰</span><span class="v">' + ok(r.line_ready.gemini) + '</span></div>' +
+        '<div class="kv"><span class="k">LINE 登入（LIFF）</span><span class="v">' + ok(r.line_ready.login && HMS_CONFIG.LIFF_ID) + '</span></div>' +
+        '<div class="kv"><span class="k">開發模式（開發金鑰登入）</span><span class="v">' +
+          (r.line_ready.dev_mode ? '<span class="badge half">開啟中</span>' : '<span class="badge green">已關閉</span>') + '</span></div>' +
+        (r.line_ready.dev_mode && Api.mode === 'liff' ? '<button class="btn danger block mt" data-devoff>關閉開發模式</button>' +
+          '<div class="hint">LINE 登入確認可用後就關掉，之後只能從 LINE 開啟管理頁面。</div>' : '') +
         '<div class="field mt"><label>LINE Channel access token' + (r.line_ready.token ? '（已設定，要更換才需要貼）' : '') + '</label>' +
         '<input class="input" type="password" data-token autocomplete="off" placeholder="從 LINE Developers 複製貼上"></div>' +
         '<button class="btn primary block" data-linesetup>' + (r.line_ready.token ? '重新設定並測試 Webhook' : '連線 LINE 並設定 Webhook') + '</button>' +
@@ -107,6 +112,13 @@ App.pages.settings = {
         }).join('') : '<div class="card muted">還沒有管理者。產生邀請碼，請家人在 LINE 傳給官方帳號。</div>') +
         '<button class="btn primary block" data-invite>產生邀請碼</button>' +
         '<div class="hint">家人加官方帳號好友後，傳「綁定 邀請碼」就會成為管理者。邀請碼 30 分鐘內有效，只能用一次。</div>';
+      var devoff = el.querySelector('[data-devoff]');
+      if (devoff) devoff.onclick = function () {
+        UI.confirm({ title: '關閉開發模式', message: '關閉後，開發金鑰就不能再登入，只能從 LINE 開啟管理頁面。要重新開啟需到 GAS 編輯器執行 enableDevMode。', ok: '關閉', danger: true }).then(function (y) {
+          if (!y) return;
+          App.run('dev.disable', {}).then(function () { UI.toast('開發模式已關閉', 'ok'); self.loadMembers(); });
+        });
+      };
       el.querySelector('[data-linesetup]').onclick = function () {
         var token = el.querySelector('[data-token]').value.trim();
         UI.busy(true);

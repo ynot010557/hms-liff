@@ -177,12 +177,16 @@ var App = {
     document.getElementById('bar').innerHTML = '';
     document.body.classList.add('sub');
     var html;
-    if (e.needKey || e.auth) {
+    if (e.auth && Api.mode === 'liff') {
       html = '<div class="center-page"><h2>' + UI.esc(e.message) + '</h2>' +
-        (e.userId ? '<p class="muted">請把下面這串 ID 交給系統管理者加入名單：</p><p class="mono card">' + UI.esc(e.userId) + '</p>' : '') +
-        '<p class="muted">開發測試時，可輸入 GAS 執行 enableDevMode() 產生的開發金鑰。</p>' +
+        (e.message === '無使用權限' ? '<p class="muted">這個頁面只有管理者能使用。<br>請家人在管理頁面的「更多 → 設定」產生邀請碼，<br>再到 LINE 官方帳號傳「綁定 邀請碼」，然後重新開啟這一頁。</p>' : '') +
+        '<button class="btn primary" onclick="location.reload()">重新開啟</button></div>';
+    } else if (e.needKey || e.auth) {
+      html = '<div class="center-page"><h2>' + UI.esc(e.message) + '</h2>' +
+        '<p class="muted">請從 LINE 官方帳號的選單開啟管理頁面。</p>' +
+        '<p class="muted" style="font-size:14px">開發測試時，可輸入 GAS 執行 enableDevMode() 產生的開發金鑰。</p>' +
         '<div class="field"><input class="input" id="devkey" placeholder="開發金鑰" autocomplete="off"></div>' +
-        '<button class="btn primary block" id="devkey-ok">使用開發金鑰</button></div>';
+        '<button class="btn block" id="devkey-ok">使用開發金鑰</button></div>';
     } else {
       html = '<div class="center-page"><h2>無法載入</h2><p class="muted">' + UI.esc(e.message) + '</p>' +
         '<button class="btn primary" onclick="location.reload()">重新整理</button></div>';

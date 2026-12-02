@@ -122,8 +122,21 @@ var Api = {
         var e = new Error(res.error || '發生錯誤');
         e.auth = !!res.auth;
         e.userId = res.user_id;
+        // LINE 登入過期：重新登入一次（會轉址回這一頁）
+        if (e.auth && Api.mode === 'liff' && /過期|未登入/.test(e.message) && !sessionStorage.getItem('hms_relogin')) {
+          sessionStorage.setItem('hms_relogin', '1');
+          liff.login({ redirectUri: location.href });
+          return new Promise(function () {});
+        }
+        // 開發模式已關閉：丟掉舊的開發金鑰，改用 LINE 登入
+        if (e.auth && Api.mode === 'dev' && /開發金鑰無效|開發模式已關閉/.test(e.message) && HMS_CONFIG.LIFF_ID) {
+          localStorage.removeItem(Api.DEV_KEY);
+          location.reload();
+          return new Promise(function () {});
+        }
         throw e;
       }
+      if (Api.mode === 'liff') sessionStorage.removeItem('hms_relogin');
       if (res.data) App.setData(res.data);
       return res.result;
     });

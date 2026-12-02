@@ -10,7 +10,7 @@
  */
 var HMS_CONFIG = {
   GAS_URL: 'https://script.google.com/macros/s/AKfycbxdUapJrimYKwVuHWa77_eaMCGf3IFSPQZ0Y_AxzvzsN6qI6Ly_3XSHTzjKbajKWyuO0A/exec',
-  LIFF_ID: '',
+  LIFF_ID: '2012935531-pr1Wq4WX',
   // 模擬模式要載入的共用程式（與 GAS 相同的計算邏輯）
   SHARED_PATH: '../gas/'
 };
