@@ -53,7 +53,7 @@ var UI = {
   /** <img>：先試 lh3，失敗改用原網址，再失敗顯示 fallback 文字 */
   img: function (url, fallbackText) {
     var a = UI.imgUrl(url), b = String(url || '');
-    return '<img src="' + UI.esc(a) + '" alt="" loading="lazy" data-alt="' + UI.esc(b !== a ? b : '') + '" data-fb="' + UI.esc(fallbackText || '') + '" onerror="UI.imgError(this)">';
+    return '<img src="' + UI.esc(a) + '" alt="" referrerpolicy="no-referrer" data-alt="' + UI.esc(b !== a ? b : '') + '" data-fb="' + UI.esc(fallbackText || '') + '" onerror="UI.imgError(this)">';
   },
   imgError: function (el) {
     var alt = el.getAttribute('data-alt');
