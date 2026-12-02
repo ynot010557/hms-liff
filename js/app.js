@@ -23,7 +23,7 @@ var App = {
     if (cached) {
       try { App.setData(JSON.parse(cached), true); } catch (e) { /* 忽略壞掉的快取 */ }
     }
-    if (!location.hash) location.replace('#/home');
+    if (!location.hash) location.replace('#/' + (App.startPage() || 'home'));
     try {
       App.render();
     } catch (e) {
@@ -38,6 +38,23 @@ var App = {
     }).then(function () {
       App.render();
     }).catch(App.fatal);
+  },
+
+  /**
+   * 從 LINE 選單直接開某一頁：https://liff.line.me/<LIFF_ID>?page=stats
+   * LIFF 第一次轉址時參數包在 liff.state 裡（?liff.state=%3Fpage%3Dstats）
+   */
+  startPage: function () {
+    try {
+      var sp = new URLSearchParams(location.search);
+      var page = sp.get('page');
+      if (!page) {
+        var st = sp.get('liff.state') || '';
+        var qi = st.indexOf('?');
+        if (qi >= 0) page = new URLSearchParams(st.slice(qi + 1)).get('page');
+      }
+      return page && /^[a-z]+$/.test(page) && App.pages[page] ? page : '';
+    } catch (e) { return ''; }
   },
 
   setData: function (d, fromCache) {

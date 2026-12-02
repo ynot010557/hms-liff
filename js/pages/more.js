@@ -13,7 +13,7 @@ App.pages.more = {
       row('#/records', '紀錄', '最近 50 筆進貨、生產、銷售；修改或刪除') +
       row('#/orders', '訂單', '客製訂單、狀態、到期提醒、結案') +
       row('#/customers', '客人', '客人資料、購買紀錄與偏好') +
-      row('#/stats', '成本毛利', '每種作品毛利率、銷售排行、通路占比') +
+      row('#/stats', '統計', '任意期間、關鍵字查詢、毛利率、排行、通路') +
       row('#/settings', '設定', '時薪、定價倍率、通路手續費、提醒時間') +
       row('#/chat', '聊天測試', '試用 LINE 聊天快速記錄（一句話記帳）') +
       '<div class="hint mt">登入方式：' + UI.esc(modeText) + (App.data.me && App.data.me.alias ? '・' + UI.esc(App.data.me.alias) : '') + '</div>'
@@ -30,7 +30,7 @@ App.drawRichMenu = function (brand) {
   var font = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
   var cells = [
     { x: 0, w: 1250, bg: '#b5603f', fg: '#ffffff', icon: '📒', title: '管理頁面', sub: '配方・材料・銷售・訂單' },
-    { x: 1250, w: 625, bg: '#f6e6dd', fg: '#7a3a22', icon: '📊', title: '本月統計', sub: '營收與利潤' },
+    { x: 1250, w: 625, bg: '#f6e6dd', fg: '#7a3a22', icon: '📊', title: '統計', sub: '期間・關鍵字' },
     { x: 1875, w: 625, bg: '#f7f3ec', fg: '#2e2a25', icon: '💬', title: '怎麼用', sub: '記帳例句' }
   ];
   cells.forEach(function (cell) {
@@ -138,7 +138,7 @@ App.pages.settings = {
           (r.line_ready.triggers ? '<span class="badge green">已設定</span>' : '<span class="badge red">未設定</span>') + '</span></div>' +
         (r.line_ready.triggers ? '' : '<div class="hint">到 GAS 編輯器執行一次 installTriggers（第一次會要求授權）。</div>') +
         (r.line_ready.token && HMS_CONFIG.LIFF_ID ? '<button class="btn block mt" data-richmenu>' + (r.line_ready.richmenu ? '重新建立管理者選單' : '建立管理者專用選單') + '</button>' +
-          '<div class="hint">只有管理者名單上的人會看到這個選單（管理頁面｜本月統計｜怎麼用）。建立後請到官方帳號後台把原本的圖文選單關掉，客人就看不到選單了。</div>' : '') +
+          '<div class="hint">只有管理者名單上的人會看到這個選單（管理頁面｜統計｜怎麼用）。建立後請到官方帳號後台把原本的圖文選單關掉，客人就看不到選單了。</div>' : '') +
         '<div class="kv"><span class="k">開發模式（開發金鑰登入）</span><span class="v">' +
           (r.line_ready.dev_mode ? '<span class="badge half">開啟中</span>' : '<span class="badge green">已關閉</span>') + '</span></div>' +
         (r.line_ready.dev_mode && Api.mode === 'liff' ? '<button class="btn danger block mt" data-devoff>關閉開發模式</button>' +

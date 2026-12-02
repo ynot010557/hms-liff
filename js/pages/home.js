@@ -13,7 +13,7 @@ App.pages.home = {
       '<div class="stat"><div class="k">營收</div><div class="v">' + UI.money(d.month.revenue) + '</div></div>' +
       '<div class="stat"><div class="k">毛利</div><div class="v green">' + UI.money(d.month.profit) + '</div></div>' +
       '<div class="stat"><div class="k">毛利率</div><div class="v">' + margin + '%</div></div>' +
-      '</div><a class="hint" style="display:block;text-align:right" href="#/stats">看成本毛利 ›</a>' +
+      '</div><a class="hint" style="display:block;text-align:right" href="#/stats">看統計 ›</a>' +
       '<div class="section-title">快速新增</div>' +
       '<div class="quick">' +
       '<a class="btn primary" href="#/sell">＋ 銷售</a>' +
