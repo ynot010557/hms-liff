@@ -79,7 +79,7 @@ App.pages.recipe = {
       '<div data-items></div>' +
       '<button class="pick-btn" data-add>＋ 加入材料或半成品</button>' +
       '<div class="section-title">其他</div><div class="card">' +
-      UI.field('照片網址', UI.text('photo_url', s.photo_url, 'placeholder="https://…（第 4 階段可直接上傳）" data-k="photo_url"')) +
+      UI.photoField('product', s.product_id, s.photo_url) +
       UI.field('備註', '<textarea class="input" data-k="note">' + UI.esc(s.note) + '</textarea>') +
       '</div>' +
       (isNew ? '' : '<div class="row" style="display:flex;gap:8px;margin-top:8px">' +
@@ -87,6 +87,9 @@ App.pages.recipe = {
         '<button class="btn danger" style="flex:1" data-del>刪除配方</button></div>')
     );
     self.drawItems();
+    UI.bindPhoto(m, function (url) { s.photo_url = url; });
+    var purl = m.querySelector('input[name="photo_url"]'); // 模擬模式的照片網址欄位
+    if (purl) purl.addEventListener('input', function () { s.photo_url = purl.value; });
 
     m.querySelectorAll('[data-k]').forEach(function (el) {
       el.addEventListener('input', function () {

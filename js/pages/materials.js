@@ -68,7 +68,7 @@ App.pages.material = {
       UI.field('常買地點', UI.text('default_store', x.default_store, 'list="store-list"')) +
       '<datalist id="store-list">' + App.data.stores.map(function (s) { return '<option>' + UI.esc(s); }).join('') + '</datalist>' +
       UI.field('別名（用逗號分隔，聊天記錄時比對用）', UI.text('aliases', x.aliases, 'placeholder="灰線, 灰毛線"')) +
-      UI.field('照片網址', UI.text('photo_url', x.photo_url, 'placeholder="https://…"')) +
+      UI.photoField('material', isNew ? '' : x.material_id, x.photo_url) +
       UI.field('備註', '<textarea class="input" name="note">' + UI.esc(x.note) + '</textarea>') +
       '</div>' +
       (usedIn.length ? '<div class="section-title">用在這些配方</div>' + usedIn.map(function (p) {
@@ -80,6 +80,7 @@ App.pages.material = {
     App.bar('<div class="row">' + (isNew ? '' : '<a class="btn" href="#/purchase?m=' + encodeURIComponent(x.material_id) + '">＋ 進貨</a>') +
       '<button class="btn primary" data-save>儲存</button></div>');
 
+    UI.bindPhoto(m);
     document.querySelector('[data-save]').onclick = function () {
       var f = UI.formData(m.querySelector('[data-form]'));
       if (!isNew) f.material_id = x.material_id;

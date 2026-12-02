@@ -68,7 +68,7 @@ App.pages.records = {
           }).join('') + '</select>') + '</div>') +
         '<div class="grid2">' + UI.field('工時', UI.numInput('name="hours"', r.hours)) +
         UI.field('完成日期', '<input class="input" type="date" name="finished_date" value="' + UI.esc(r.finished_date) + '">') + '</div>' +
-        UI.field('備註', UI.text('note', r.note)) + '</div>';
+        UI.field('備註', UI.text('note', r.note)) + UI.photoField('work', r.work_id, r.photo_url) + '</div>';
     } else {
       body = '<div class="card"><b>' + UI.esc(x.title) + '</b><div class="hint">利潤 ' + UI.money(r.profit) + '</div></div><div class="card">' +
         '<div class="grid2">' + UI.field('日期', '<input class="input" type="date" name="date" value="' + UI.esc(r.date) + '">') +
@@ -88,6 +88,7 @@ App.pages.records = {
       title: '修改' + self.TYPES[x.type] + '・' + x.id, full: true, body: body,
       foot: '<button class="btn danger" data-del>刪除</button><button class="btn primary" data-save>儲存</button>'
     });
+    UI.bindPhoto(sh.body, function (url) { r.photo_url = url; });
     sh.el.querySelector('[data-save]').onclick = function () {
       var f = UI.formData(sh.body);
       var patch = {};

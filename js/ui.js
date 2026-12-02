@@ -176,6 +176,68 @@ var UI = {
     return j === q.length;
   },
 
+  /**
+   * 照片欄位：縮圖＋上傳按鈕（存到 Google Drive）
+   * kind: material | product | work；id 為空（尚未儲存）時只提示先儲存
+   * 模擬模式沒有 Drive，只保留照片網址欄位
+   */
+  photoField: function (kind, id, url, name) {
+    var preview = '<div class="photo-prev" data-photo-prev>' + (url ? '<img src="' + UI.esc(url) + '" alt="">' : '<span class="muted">尚無照片</span>') + '</div>';
+    if (Api.mode === 'mock') {
+      return UI.field('照片網址', UI.text(name || 'photo_url', url, 'placeholder="https://…"'));
+    }
+    if (!id) return UI.field('照片', '<div class="hint" style="margin:0">儲存後就能上傳照片</div>');
+    return UI.field('照片', '<div class="photo-row">' + preview +
+      '<label class="btn sm"><input type="file" accept="image/*" data-photo-file data-kind="' + kind + '" data-id="' + UI.esc(id) + '" hidden>' +
+      (url ? '換一張' : '上傳照片') + '</label></div>');
+  },
+
+  /** 綁定容器內的照片上傳；onDone(url) 上傳成功後呼叫 */
+  bindPhoto: function (root, onDone) {
+    root.querySelectorAll('[data-photo-file]').forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var file = inp.files && inp.files[0];
+        if (!file) return;
+        UI.busy(true);
+        UI.shrinkImage(file, 1280, 0.85).then(function (dataUrl) {
+          return Api.call('photo.upload', { kind: inp.getAttribute('data-kind'), id: inp.getAttribute('data-id'), data: dataUrl, mime: 'image/jpeg' });
+        }).then(function (r) {
+          UI.busy(false);
+          var prev = root.querySelector('[data-photo-prev]');
+          if (prev) prev.innerHTML = '<img src="' + UI.esc(r.url) + '" alt="">';
+          UI.toast('照片已上傳', 'ok');
+          if (onDone) onDone(r.url);
+        }, function (e) {
+          UI.busy(false);
+          UI.toast(e.message, 'bad');
+        });
+        inp.value = '';
+      });
+    });
+  },
+
+  /** 讀取圖片並縮到最長邊 max，輸出 JPEG dataURL */
+  shrinkImage: function (file, max, quality) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      var url = URL.createObjectURL(file);
+      img.onload = function () {
+        var s = Math.min(1, max / Math.max(img.width, img.height));
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.width * s);
+        c.height = Math.round(img.height * s);
+        var g = c.getContext('2d');
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('無法讀取這張圖片')); };
+      img.src = url;
+    });
+  },
+
   /** 讀取容器內所有 [name] 欄位成物件 */
   formData: function (root) {
     var o = {};

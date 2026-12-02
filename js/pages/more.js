@@ -21,6 +21,43 @@ App.pages.more = {
   }
 };
 
+/** 畫管理者選單圖片（2500×843，三格）→ JPEG dataURL */
+App.drawRichMenu = function (brand) {
+  var W = 2500, H = 843;
+  var c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  var g = c.getContext('2d');
+  var font = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+  var cells = [
+    { x: 0, w: 1250, bg: '#b5603f', fg: '#ffffff', icon: '📒', title: '管理頁面', sub: '配方・材料・銷售・訂單' },
+    { x: 1250, w: 625, bg: '#f6e6dd', fg: '#7a3a22', icon: '📊', title: '本月統計', sub: '營收與利潤' },
+    { x: 1875, w: 625, bg: '#f7f3ec', fg: '#2e2a25', icon: '💬', title: '怎麼用', sub: '記帳例句' }
+  ];
+  cells.forEach(function (cell) {
+    g.fillStyle = cell.bg;
+    g.fillRect(cell.x, 0, cell.w, H);
+    var cx = cell.x + cell.w / 2;
+    g.fillStyle = cell.fg;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '150px ' + font;
+    g.fillText(cell.icon, cx, 250);
+    g.font = 'bold 130px ' + font;
+    g.fillText(cell.title, cx, 480);
+    g.globalAlpha = 0.75;
+    g.font = '64px ' + font;
+    g.fillText(cell.sub, cx, 620);
+    g.globalAlpha = 1;
+  });
+  g.fillStyle = 'rgba(255,255,255,0.85)';
+  g.font = '56px ' + font;
+  g.textAlign = 'left';
+  g.fillText(brand + '｜管理者', 60, 80);
+  g.fillStyle = '#e8e1d6';
+  g.fillRect(1875, 0, 4, H); // 右側兩格之間的分隔線
+  return c.toDataURL('image/jpeg', 0.9);
+};
+
 /** 設定：Config 與 Channels */
 App.pages.settings = {
   tab: 'more', sub: true,
@@ -96,6 +133,12 @@ App.pages.settings = {
         '<div class="kv"><span class="k">LINE Webhook 密碼</span><span class="v">' + ok(r.line_ready.webhook) + '</span></div>' +
         '<div class="kv"><span class="k">Gemini 金鑰</span><span class="v">' + ok(r.line_ready.gemini) + '</span></div>' +
         '<div class="kv"><span class="k">LINE 登入（LIFF）</span><span class="v">' + ok(r.line_ready.login && HMS_CONFIG.LIFF_ID) + '</span></div>' +
+        '<div class="kv"><span class="k">管理者專用選單</span><span class="v">' + ok(r.line_ready.richmenu) + '</span></div>' +
+        '<div class="kv"><span class="k">每日提醒、每月摘要</span><span class="v">' +
+          (r.line_ready.triggers ? '<span class="badge green">已設定</span>' : '<span class="badge red">未設定</span>') + '</span></div>' +
+        (r.line_ready.triggers ? '' : '<div class="hint">到 GAS 編輯器執行一次 installTriggers（第一次會要求授權）。</div>') +
+        (r.line_ready.token && HMS_CONFIG.LIFF_ID ? '<button class="btn block mt" data-richmenu>' + (r.line_ready.richmenu ? '重新建立管理者選單' : '建立管理者專用選單') + '</button>' +
+          '<div class="hint">只有管理者名單上的人會看到這個選單（管理頁面｜本月統計｜怎麼用）。建立後請到官方帳號後台把原本的圖文選單關掉，客人就看不到選單了。</div>' : '') +
         '<div class="kv"><span class="k">開發模式（開發金鑰登入）</span><span class="v">' +
           (r.line_ready.dev_mode ? '<span class="badge half">開啟中</span>' : '<span class="badge green">已關閉</span>') + '</span></div>' +
         (r.line_ready.dev_mode && Api.mode === 'liff' ? '<button class="btn danger block mt" data-devoff>關閉開發模式</button>' +
@@ -112,6 +155,23 @@ App.pages.settings = {
         }).join('') : '<div class="card muted">還沒有管理者。產生邀請碼，請家人在 LINE 傳給官方帳號。</div>') +
         '<button class="btn primary block" data-invite>產生邀請碼</button>' +
         '<div class="hint">家人加官方帳號好友後，傳「綁定 邀請碼」就會成為管理者。邀請碼 30 分鐘內有效，只能用一次。</div>';
+      var rm = el.querySelector('[data-richmenu]');
+      if (rm) rm.onclick = function () {
+        var img = App.drawRichMenu(App.data.config.brand_name || '編織手作');
+        UI.confirm({
+          title: '建立管理者專用選單',
+          html: '<img src="' + img + '" style="width:100%;border-radius:8px;border:1px solid var(--line)"><p class="hint">選單會綁定給目前 ' + r.members.length + ' 位管理者；之後用邀請碼加入的人也會自動有。</p>',
+          ok: '建立'
+        }).then(function (y) {
+          if (!y) return;
+          UI.busy(true);
+          Api.call('richmenu.setup', { image: img, liff_url: 'https://liff.line.me/' + HMS_CONFIG.LIFF_ID }).then(function (x) {
+            UI.busy(false);
+            UI.toast('已建立選單，綁定 ' + x.linked + ' 位管理者。重新開啟 LINE 聊天室就會看到。', 'ok');
+            self.loadMembers();
+          }, function (e) { UI.busy(false); UI.toast(e.message, 'bad'); });
+        });
+      };
       var devoff = el.querySelector('[data-devoff]');
       if (devoff) devoff.onclick = function () {
         UI.confirm({ title: '關閉開發模式', message: '關閉後，開發金鑰就不能再登入，只能從 LINE 開啟管理頁面。要重新開啟需到 GAS 編輯器執行 enableDevMode。', ok: '關閉', danger: true }).then(function (y) {
