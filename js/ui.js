@@ -42,9 +42,29 @@ var UI = {
     return new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   },
   _palette: ['#c98b6b', '#8fa98a', '#b49bc8', '#d1a65a', '#7fa3b8', '#c97b84', '#9c8f7a', '#6fae9f'],
+  /**
+   * 照片網址：Drive 縮圖網址改成直接讀 Google 圖片伺服器（lh3），
+   * 避開 drive.google.com 的轉址（LINE 內建瀏覽器常載入失敗）
+   */
+  imgUrl: function (url) {
+    var m = String(url || '').match(/drive\.google\.com\/(?:thumbnail\?id=|file\/d\/|uc\?(?:export=\w+&)?id=)([\w-]{20,})/);
+    return m ? 'https://lh3.googleusercontent.com/d/' + m[1] + '=w1000' : String(url || '');
+  },
+  /** <img>：先試 lh3，失敗改用原網址，再失敗顯示 fallback 文字 */
+  img: function (url, fallbackText) {
+    var a = UI.imgUrl(url), b = String(url || '');
+    return '<img src="' + UI.esc(a) + '" alt="" loading="lazy" data-alt="' + UI.esc(b !== a ? b : '') + '" data-fb="' + UI.esc(fallbackText || '') + '" onerror="UI.imgError(this)">';
+  },
+  imgError: function (el) {
+    var alt = el.getAttribute('data-alt');
+    if (alt) { el.setAttribute('data-alt', ''); el.src = alt; return; }
+    var fb = el.getAttribute('data-fb');
+    var p = el.parentNode;
+    if (p) p.innerHTML = fb ? '<span class="muted" style="font-size:12px;text-align:center">' + UI.esc(fb) + '</span>' : '';
+  },
   thumb: function (name, url, cls) {
     var c = cls ? ' ' + cls : '';
-    if (url) return '<div class="thumb' + c + '"><img src="' + UI.esc(url) + '" alt="" loading="lazy" onerror="this.parentNode.innerHTML=\'\'"></div>';
+    if (url) return '<div class="thumb' + c + '">' + UI.img(url) + '</div>';
     var s = String(name || '?');
     var h = 0;
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
@@ -182,7 +202,7 @@ var UI = {
    * 模擬模式沒有 Drive，只保留照片網址欄位
    */
   photoField: function (kind, id, url, name) {
-    var preview = '<div class="photo-prev" data-photo-prev>' + (url ? '<img src="' + UI.esc(url) + '" alt="">' : '<span class="muted">尚無照片</span>') + '</div>';
+    var preview = '<div class="photo-prev" data-photo-prev>' + (url ? UI.img(url, '暫時無法預覽') : '<span class="muted">尚無照片</span>') + '</div>';
     if (Api.mode === 'mock') {
       return UI.field('照片網址', UI.text(name || 'photo_url', url, 'placeholder="https://…"'));
     }
@@ -199,12 +219,15 @@ var UI = {
         var file = inp.files && inp.files[0];
         if (!file) return;
         UI.busy(true);
+        var local = '';
         UI.shrinkImage(file, 1280, 0.85).then(function (dataUrl) {
+          local = dataUrl;
           return Api.call('photo.upload', { kind: inp.getAttribute('data-kind'), id: inp.getAttribute('data-id'), data: dataUrl, mime: 'image/jpeg' });
         }).then(function (r) {
           UI.busy(false);
+          // 直接用手機上剛選的照片當預覽，不必等雲端
           var prev = root.querySelector('[data-photo-prev]');
-          if (prev) prev.innerHTML = '<img src="' + UI.esc(r.url) + '" alt="">';
+          if (prev) prev.innerHTML = '<img src="' + local + '" alt="">';
           UI.toast('照片已上傳', 'ok');
           if (onDone) onDone(r.url);
         }, function (e) {
