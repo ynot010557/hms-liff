@@ -1,44 +1,38 @@
 /** F1 材料清單 */
 App.pages.materials = {
   tab: 'materials', title: '材料',
-  filter: '全部', q: '',
+  q: '',
   render: function () {
     var self = this;
     App.header('材料');
-    var lowCount = App.data.materials.filter(App.isLow).length;
     var m = App.main(
       '<div class="search">' + ICONS.search + '<input class="input" type="search" placeholder="搜尋材料、顏色、品牌" value="' + UI.esc(self.q) + '" data-q></div>' +
-      '<div class="chips">' + ['全部', '低庫存'].map(function (f) {
-        return '<button class="chip' + (f === self.filter ? ' on' : '') + '" data-f="' + f + '">' + f + (f === '低庫存' && lowCount ? '（' + lowCount + '）' : '') + '</button>';
-      }).join('') + '</div><div data-list></div>');
-    App.bar('<div class="row"><a class="btn primary" href="#/purchase">＋ 進貨</a><a class="btn" href="#/material/new">＋ 新材料</a></div>');
+      '<div class="hint" data-count style="margin:0 2px 8px"></div><div data-list></div>');
+    App.bar('<div class="row"><a class="btn primary" href="#/purchase">＋ 進貨</a><a class="btn" href="#/stocktake">盤點</a><a class="btn" href="#/material/new">＋ 新材料</a></div>');
     m.querySelector('[data-q]').addEventListener('input', function (e) { self.q = e.target.value; self.list(m); });
-    m.querySelectorAll('[data-f]').forEach(function (b) {
-      b.onclick = function () { self.filter = b.getAttribute('data-f'); self.render(); };
-    });
     self.list(m);
   },
   list: function (m) {
     var self = this;
     var q = self.q.trim().toLowerCase();
     var rows = App.data.materials.filter(function (x) {
-      return (self.filter === '全部' || App.isLow(x)) &&
-        (!q || [x.name, x.color, x.brand, x.aliases, x.default_store].join(' ').toLowerCase().indexOf(q) >= 0);
+      return !q || [x.name, x.color, x.brand, x.aliases, x.default_store].join(' ').toLowerCase().indexOf(q) >= 0;
     }).sort(function (a, b) {
-      var la = App.isLow(a) ? 0 : 1, lb = App.isLow(b) ? 0 : 1;
-      return la - lb || a.name.localeCompare(b.name, 'zh-Hant');
+      return a.name.localeCompare(b.name, 'zh-Hant') || String(a.color).localeCompare(String(b.color), 'zh-Hant');
     });
     var el = m.querySelector('[data-list]');
+    var cnt = m.querySelector('[data-count]');
+    if (cnt) cnt.textContent = App.data.materials.length ? '共 ' + App.data.materials.length + ' 項材料' + (q ? '，符合 ' + rows.length + ' 項' : '') + '・右側是目前庫存' : '';
     if (!App.data.materials.length) {
       el.innerHTML = '<div class="empty">還沒有材料。<br>按下方「＋ 進貨」記錄第一筆，材料會自動建立。<br><span style="font-size:14px">手上原有的庫存，也可以用進貨記一筆（地點填「期初」）。</span></div>';
       return;
     }
     el.innerHTML = rows.length ? rows.map(function (x) {
-      var low = App.isLow(x);
-      return '<a class="item' + (low ? ' low' : '') + '" href="#/material/' + encodeURIComponent(x.material_id) + '">' + UI.thumb(x.name, x.photo_url) +
-        '<div class="body"><div class="name">' + UI.esc(App.matName(x)) + (low ? '<span class="badge red">低庫存</span>' : '') + '</div>' +
+      var neg = UI.n(x.stock_qty) < 0;
+      return '<a class="item" href="#/material/' + encodeURIComponent(x.material_id) + '">' + UI.thumb(x.name, x.photo_url) +
+        '<div class="body"><div class="name">' + UI.esc(App.matName(x)) + '</div>' +
         '<div class="sub">' + UI.cost(x.avg_unit_cost) + '/' + UI.esc(x.unit) + (x.default_store ? '・' + UI.esc(x.default_store) : '') + (x.brand ? '・' + UI.esc(x.brand) : '') + '</div></div>' +
-        '<div class="right"><div class="big stock">' + UI.qty(x.stock_qty) + '</div><div class="sub">' + UI.esc(x.unit) + '</div></div></a>';
+        '<div class="right stockbox"><div class="k">庫存</div><div class="big' + (neg ? ' red' : '') + '">' + UI.qty(x.stock_qty) + ' <span class="u">' + UI.esc(x.unit) + '</span></div></div></a>';
     }).join('') : '<div class="empty">沒有符合的材料</div>';
   }
 };
@@ -48,7 +42,7 @@ App.pages.material = {
   tab: 'materials', sub: true,
   render: function (r) {
     var isNew = r.arg === 'new' || !r.arg;
-    var x = isNew ? { name: '', color: '', brand: '', unit: '', safety_stock: '', default_store: '', photo_url: '', aliases: '', note: '' } : App.idx.materials[r.arg];
+    var x = isNew ? { name: '', color: '', brand: '', unit: '', default_store: '', photo_url: '', aliases: '', note: '' } : App.idx.materials[r.arg];
     App.header(isNew ? '新增材料' : '材料', { back: '#/materials' });
     if (!x) { App.main('<div class="empty">找不到這個材料，可能已被刪除。</div>'); return; }
     var usedIn = isNew ? [] : App.data.products.filter(function (p) {
@@ -56,7 +50,7 @@ App.pages.material = {
     });
     var m = App.main(
       (isNew ? '' : '<div class="stats" style="grid-template-columns:1fr 1fr;margin-bottom:10px">' +
-        '<div class="stat"><div class="k">目前庫存</div><div class="v' + (App.isLow(x) ? ' red' : '') + '">' + UI.qty(x.stock_qty) + ' <span style="font-size:15px">' + UI.esc(x.unit) + '</span></div></div>' +
+        '<div class="stat"><div class="k">目前庫存</div><div class="v' + (UI.n(x.stock_qty) < 0 ? ' red' : '') + '">' + UI.qty(x.stock_qty) + ' <span style="font-size:15px">' + UI.esc(x.unit) + '</span></div></div>' +
         '<div class="stat"><div class="k">平均單價</div><div class="v">' + UI.cost(x.avg_unit_cost) + '</div></div></div>') +
       '<div class="card" data-form>' +
       UI.field('名稱', UI.text('name', x.name, 'placeholder="例如：羊毛線"')) +
@@ -64,8 +58,7 @@ App.pages.material = {
       UI.field('單位', UI.text('unit', x.unit, 'placeholder="球、克、個" list="unit-list"')) + '</div>' +
       '<datalist id="unit-list"><option>球<option>克<option>個<option>包<option>顆<option>對<option>公尺<option>片</datalist>' +
       '<div class="grid2">' + UI.field('品牌', UI.text('brand', x.brand)) +
-      UI.field('安全庫存', UI.numInput('name="safety_stock" placeholder="低於時提醒"', x.safety_stock || '')) + '</div>' +
-      UI.field('常買地點', UI.text('default_store', x.default_store, 'list="store-list"')) +
+      UI.field('常買地點', UI.text('default_store', x.default_store, 'list="store-list"')) + '</div>' +
       '<datalist id="store-list">' + App.data.stores.map(function (s) { return '<option>' + UI.esc(s); }).join('') + '</datalist>' +
       UI.field('別名（用逗號分隔，聊天記錄時比對用）', UI.text('aliases', x.aliases, 'placeholder="灰線, 灰毛線"')) +
       UI.photoField('material', isNew ? '' : x.material_id, x.photo_url) +
@@ -77,7 +70,8 @@ App.pages.material = {
       }).join('') : '') +
       (isNew ? '' : '<button class="btn danger block mt" data-del>刪除材料</button>')
     );
-    App.bar('<div class="row">' + (isNew ? '' : '<a class="btn" href="#/purchase?m=' + encodeURIComponent(x.material_id) + '">＋ 進貨</a>') +
+    App.bar('<div class="row">' + (isNew ? '' : '<a class="btn" href="#/purchase?m=' + encodeURIComponent(x.material_id) + '">＋ 進貨</a>' +
+      '<a class="btn" href="#/stocktake?m=' + encodeURIComponent(x.material_id) + '">盤點</a>') +
       '<button class="btn primary" data-save>儲存</button></div>');
 
     UI.bindPhoto(m);
@@ -322,6 +316,116 @@ App.pages.purchase = {
         return r.name + ' ' + UI.qty(r.qty) + ' ' + r.unit + ' ' + UI.money(r.total_cost) + '（庫存 ' + UI.qty(r.stock_qty) + ' ' + r.unit + '）';
       }).join('、'), 'ok');
       location.replace('#/materials');
+    });
+  }
+};
+
+/** 盤點：列出所有材料與目前庫存，輸入實際數量，差額記成盤點紀錄 */
+App.pages.stocktake = {
+  tab: 'materials', sub: true,
+  state: null,
+  render: function (r) {
+    var self = this;
+    self.state = { counts: {}, q: '', date: UI.today(), note: '', only: r.q.m || '' };
+    App.header('盤點', { back: '#/materials' });
+    var s = self.state;
+    var mats = App.data.materials.slice().sort(function (a, b) {
+      return a.name.localeCompare(b.name, 'zh-Hant') || String(a.color).localeCompare(String(b.color), 'zh-Hant');
+    });
+    if (!mats.length) {
+      App.main('<div class="empty">還沒有材料。先到「材料」記一筆進貨。</div>');
+      App.bar('');
+      return;
+    }
+    var m = App.main(
+      '<div class="hint" style="margin:0 2px 10px">右邊輸入實際清點的數量，只需要填有差異的項目。空白代表和系統庫存相同。</div>' +
+      '<div class="search">' + ICONS.search + '<input class="input" type="search" placeholder="搜尋材料、顏色、品牌" data-q></div>' +
+      '<div data-list>' + mats.map(function (x) {
+        return '<div class="item count-row" data-row="' + UI.esc(x.material_id) + '" data-text="' + UI.esc([x.name, x.color, x.brand, x.aliases].join(' ').toLowerCase()) + '">' +
+          UI.thumb(x.name, x.photo_url, 'sm') +
+          '<div class="body"><div class="name">' + UI.esc(App.matName(x)) + '</div>' +
+          '<div class="sub">系統庫存 ' + UI.qty(x.stock_qty) + ' ' + UI.esc(x.unit) + '<span data-diff></span></div></div>' +
+          '<div class="right"><div class="unit-input">' + UI.numInput('data-c="' + UI.esc(x.material_id) + '" placeholder="' + UI.esc(UI.qty(x.stock_qty)) + '"', '', 'count-input') +
+          '<span class="u">' + UI.esc(x.unit) + '</span></div></div></div>';
+      }).join('') + '</div>' +
+      '<div class="card mt">' +
+      UI.field('盤點日期', '<input class="input" type="date" data-date value="' + UI.esc(s.date) + '">') +
+      UI.field('備註', UI.text('note', '', 'data-note placeholder="例如：年底盤點"')) + '</div>');
+
+    m.querySelector('[data-q]').addEventListener('input', function (e) {
+      var q = e.target.value.trim().toLowerCase();
+      m.querySelectorAll('[data-row]').forEach(function (row) {
+        row.style.display = !q || row.getAttribute('data-text').indexOf(q) >= 0 ? '' : 'none';
+      });
+    });
+    m.querySelector('[data-date]').addEventListener('input', function (e) { s.date = e.target.value; });
+    m.querySelector('[data-note]').addEventListener('input', function (e) { s.note = e.target.value; });
+    m.querySelectorAll('[data-c]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var id = inp.getAttribute('data-c');
+        s.counts[id] = inp.value.trim();
+        var row = inp.closest('[data-row]');
+        var d = self.diff(id);
+        row.classList.toggle('changed', d !== null && d !== 0);
+        row.querySelector('[data-diff]').innerHTML = d === null ? '' : (d === 0 ? '・相同' :
+          '・<b class="' + (d > 0 ? 'green' : 'red') + '">' + (d > 0 ? '+' : '') + UI.qty(d) + '</b>');
+        self.drawBar();
+      });
+    });
+    if (s.only) {
+      var target = m.querySelector('[data-c="' + s.only + '"]');
+      if (target) setTimeout(function () { target.scrollIntoView({ block: 'center' }); target.focus(); }, 50);
+    }
+    self.drawBar();
+  },
+
+  /** 實際數量 − 系統庫存；沒填或不是數字回傳 null */
+  diff: function (id) {
+    var v = this.state.counts[id];
+    if (v === undefined || v === '' || isNaN(Number(v))) return null;
+    var x = App.idx.materials[id];
+    return Math.round((Number(v) - UI.n(x.stock_qty)) * 10000) / 10000;
+  },
+
+  changed: function () {
+    var self = this;
+    return Object.keys(self.state.counts).filter(function (id) {
+      var d = self.diff(id);
+      return d !== null && d !== 0 && App.idx.materials[id];
+    });
+  },
+
+  drawBar: function () {
+    var self = this;
+    var ids = self.changed();
+    var bad = Object.keys(self.state.counts).some(function (id) {
+      var v = self.state.counts[id];
+      return v !== '' && (isNaN(Number(v)) || Number(v) < 0);
+    });
+    App.bar('<div class="row"><button class="btn primary" data-save' + (ids.length && !bad ? '' : ' disabled') + '>' +
+      (bad ? '數量不可為負數或非數字' : ids.length ? '儲存盤點（' + ids.length + ' 項有差異）' : '尚未輸入差異') + '</button></div>');
+    var b = document.querySelector('[data-save]');
+    if (b) b.onclick = function () { self.save(); };
+  },
+
+  save: function () {
+    var self = this, s = self.state;
+    var ids = self.changed();
+    if (!ids.length) return;
+    var html = ids.map(function (id) {
+      var x = App.idx.materials[id], d = self.diff(id);
+      return UI.esc(App.matName(x)) + '：' + UI.qty(x.stock_qty) + ' → ' + UI.qty(s.counts[id]) + ' ' + UI.esc(x.unit) +
+        '（<b class="' + (d > 0 ? 'green' : 'red') + '">' + (d > 0 ? '+' : '') + UI.qty(d) + '</b>）';
+    }).join('<br>') + '<div class="hint mt">差額會記成盤點紀錄，可在「更多 → 紀錄」修改或刪除。平均單價不變。</div>';
+    UI.confirm({ title: '確認盤點', html: html, ok: '儲存' }).then(function (yes) {
+      if (!yes) return;
+      App.run('stock.count', {
+        date: s.date, note: s.note,
+        items: ids.map(function (id) { return { material_id: id, counted_qty: s.counts[id] }; })
+      }).then(function (rows) {
+        UI.toast('已盤點 ' + rows.length + ' 項，庫存已更新', 'ok');
+        location.replace('#/materials');
+      });
     });
   }
 };

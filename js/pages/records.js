@@ -1,8 +1,8 @@
-/** F5 紀錄：最近 50 筆進貨、生產、銷售，可修改或刪除 */
+/** F5 紀錄：最近 50 筆進貨、盤點、生產、銷售，可修改或刪除 */
 App.pages.records = {
   tab: 'more', sub: true,
   filter: 'all', rows: null,
-  TYPES: { all: '全部', purchase: '進貨', work: '生產', sale: '銷售' },
+  TYPES: { all: '全部', purchase: '進貨', count: '盤點', work: '生產', sale: '銷售' },
   render: function (r) {
     var self = this;
     if (r.q.t && self.TYPES[r.q.t]) self.filter = r.q.t;
@@ -35,12 +35,12 @@ App.pages.records = {
     var el = document.querySelector('[data-list]');
     if (!el || !self.rows) return;
     var rows = self.rows.filter(function (x) { return self.filter === 'all' || x.type === self.filter; });
-    var cls = { purchase: 'pri', work: 'half', sale: 'green' };
+    var cls = { purchase: 'pri', count: '', work: 'half', sale: 'green' };
     el.innerHTML = rows.length ? rows.map(function (x, i) {
       return '<div class="item" data-i="' + self.rows.indexOf(x) + '"><div class="body">' +
         '<div class="name"><span class="badge ' + cls[x.type] + '" style="margin:0 6px 0 0">' + self.TYPES[x.type] + '</span>' + UI.esc(x.title) + '</div>' +
         '<div class="sub">' + UI.esc(x.date) + '・' + UI.esc(x.id) + '・' + UI.esc(x.detail) + '</div></div>' +
-        '<div class="right"><div class="big">' + UI.money(x.amount) + '</div></div></div>';
+        '<div class="right"><div class="big">' + (x.type === 'count' ? (UI.n(x.raw.diff_qty) > 0 ? '+' : '') + UI.qty(x.raw.diff_qty) : UI.money(x.amount)) + '</div></div></div>';
     }).join('') : '<div class="empty">沒有紀錄</div>';
     el.querySelectorAll('[data-i]').forEach(function (it) {
       it.onclick = function () { self.edit(self.rows[+it.getAttribute('data-i')]); };
@@ -58,6 +58,13 @@ App.pages.records = {
         '<div class="grid2">' + UI.field('數量（' + (m ? m.unit : '') + '）', UI.numInput('name="qty"', r.qty)) +
         UI.field('總價', UI.numInput('name="total_cost" inputmode="numeric"', r.total_cost)) + '</div>' +
         UI.field('購買地點', UI.text('store', r.store)) + UI.field('備註', UI.text('note', r.note)) + '</div>';
+    } else if (x.type === 'count') {
+      var cm = App.idx.materials[r.material_id];
+      body = '<div class="card"><b>' + UI.esc(x.title) + '</b><div class="hint">盤點時系統庫存 ' + UI.qty(r.before_qty) + '，實際 ' + UI.qty(r.counted_qty) + ' ' + UI.esc(cm ? cm.unit : '') +
+        '。改差額會一起改實際數量。</div></div><div class="card">' +
+        '<div class="grid2">' + UI.field('日期', '<input class="input" type="date" name="date" value="' + UI.esc(r.date) + '">') +
+        UI.field('差額（' + UI.esc(cm ? cm.unit : '') + '，少了填負數）', UI.text('diff_qty', String(r.diff_qty), 'inputmode="text" autocomplete="off"')) + '</div>' +
+        UI.field('備註', UI.text('note', r.note)) + '</div>';
     } else if (x.type === 'work') {
       var half = r.work_status === '完成';
       body = '<div class="card"><b>' + UI.esc(x.title) + '</b><div class="hint">材料 ' + UI.money(r.material_cost) + ' + 工時 ' + UI.money(r.labor_cost) +
@@ -113,7 +120,7 @@ App.pages.records = {
       });
     };
     sh.el.querySelector('[data-del]').onclick = function () {
-      var warn = { purchase: '刪除後庫存與平均單價會重算。', work: '刪除後扣掉的材料會加回庫存。已有銷售的作品不能刪除。', sale: '刪除後作品會回到待售。' }[x.type];
+      var warn = { purchase: '刪除後庫存與平均單價會重算。', count: '刪除後庫存會回到這次盤點前的算法。', work: '刪除後扣掉的材料會加回庫存。已有銷售的作品不能刪除。', sale: '刪除後作品會回到待售。' }[x.type];
       UI.confirm({ title: '刪除' + self.TYPES[x.type], message: '確定刪除 ' + x.id + '「' + x.title + '」？\n' + warn, ok: '刪除', danger: true })
         .then(function (yes) {
           if (!yes) return;

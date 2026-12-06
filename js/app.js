@@ -59,7 +59,7 @@ var App = {
 
   setData: function (d, fromCache) {
     // 舊版快取或舊版後端可能缺少欄位，補上預設值避免畫面壞掉
-    ['materials', 'products', 'works', 'customers', 'channels', 'stores', 'orders', 'due_orders', 'low_stock', 'categories'].forEach(function (k) {
+    ['materials', 'products', 'works', 'customers', 'channels', 'stores', 'orders', 'due_orders', 'categories'].forEach(function (k) {
       if (!Array.isArray(d[k])) d[k] = [];
     });
     d.config = d.config || {};
@@ -235,9 +235,6 @@ var App = {
   // ---------- 資料輔助 ----------
   matName: function (m) {
     return m ? m.name + (m.color ? '（' + m.color + '）' : '') : '（已刪除）';
-  },
-  isLow: function (m) {
-    return UI.n(m.safety_stock) > 0 && UI.n(m.stock_qty) < UI.n(m.safety_stock);
   },
   /** 用料單價：材料 = 平均單價；半成品 = 配方成本（配方編輯器）或實際成本（生產） */
   compCost: function (type, id, forProduction) {

@@ -311,3 +311,15 @@ textarea.input { min-height: 72px; resize: vertical; }
 .green { color: var(--green); }
 .right { text-align: right; }
 .mt { margin-top: 12px; }
+
+/* 材料庫存、盤點 */
+.item .stockbox .k { color: var(--muted); font-size: 12px; }
+.item .stockbox .big .u { font-size: 14px; font-weight: 400; color: var(--muted); }
+.item .big.red { color: var(--red); }
+.count-row { cursor: default; }
+.count-row .right .unit-input { width: 118px; }
+.count-row .count-input { text-align: right; padding-left: 8px; padding-right: 8px; }
+.count-row.changed { border-color: var(--primary); background: var(--primary-soft); }
+b.green, .sub .green { color: var(--green); }
+b.red, .sub .red { color: var(--red); }
+[hidden] { display: none !important; }

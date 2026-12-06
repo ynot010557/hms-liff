@@ -6,7 +6,8 @@ App.pages.produce = {
     var self = this;
     self.state = {
       product_id: '', oneoff: false, name: '', category: '', serial: '', qty: '1', hours: '', date: UI.today(),
-      price: '', priceTouched: false, status: '待售', note: '', lines: [], custom: false, order: null
+      price: '', priceTouched: false, status: '待售', note: '', lines: [], custom: false, order: null,
+      photo: '', photo_url: ''
     };
     if (r.q.p && App.idx.products[r.q.p]) self.setProduct(r.q.p);
     if (r.q.o) {
@@ -87,7 +88,7 @@ App.pages.produce = {
           UI.field('狀態', '<div class="seg">' + ['待售', '製作中'].map(function (t) {
             return '<button type="button" data-status="' + t + '" class="' + (s.status === t ? 'on' : '') + '">' + t + '</button>';
           }).join('') + '</div>') + '</div>') +
-        '<div class="card">' + UI.field('備註', '<textarea class="input" data-k="note">' + UI.esc(s.note) + '</textarea>') + '</div>'
+        '<div class="card">' + UI.field('備註', '<textarea class="input" data-k="note">' + UI.esc(s.note) + '</textarea>') + self.photoHtml() + '</div>'
         : '')
     );
 
@@ -115,6 +116,7 @@ App.pages.produce = {
       if (el.tagName === 'SELECT') el.addEventListener('change', function () { s[k] = el.value; self.serialHint(); });
     });
     self.serialHint();
+    self.bindPhoto(m);
     var add = m.querySelector('[data-addline]');
     if (add) add.onclick = function () {
       App.pickComponent(s.product_id).then(function (it) {
@@ -228,6 +230,43 @@ App.pages.produce = {
     return '庫存 ' + UI.qty(info.stock) + ' → ' + UI.qty(after) + ' ' + info.unit + (after < 0 ? '（不足）' : '');
   },
 
+  /** 產品照片：先在手機上縮小、預覽，確認生產後才上傳（模擬模式改填網址） */
+  photoHtml: function () {
+    var s = this.state;
+    if (Api.mode === 'mock') {
+      return UI.field('產品照片網址', '<input class="input" data-k="photo_url" value="' + UI.esc(s.photo_url) + '" placeholder="https://…">');
+    }
+    return UI.field('產品照片', '<div class="photo-row"><div class="photo-prev" data-pphoto-prev>' +
+      (s.photo ? '<img src="' + s.photo + '" alt="">' : '<span class="muted">尚無照片</span>') + '</div>' +
+      '<label class="btn sm"><input type="file" accept="image/*" data-pphoto hidden><span data-pphoto-label>' + (s.photo ? '換一張' : '選擇照片') + '</span></label>' +
+      '<button type="button" class="btn sm ghost" data-pphoto-del' + (s.photo ? '' : ' hidden') + '>移除</button></div>' +
+      '<div class="hint">按「確認完成生產」後會一起上傳</div>');
+  },
+
+  bindPhoto: function (m) {
+    var s = this.state;
+    var inp = m.querySelector('[data-pphoto]');
+    if (!inp) return;
+    var prev = m.querySelector('[data-pphoto-prev]');
+    var label = m.querySelector('[data-pphoto-label]');
+    var del = m.querySelector('[data-pphoto-del]');
+    function show() {
+      prev.innerHTML = s.photo ? '<img src="' + s.photo + '" alt="">' : '<span class="muted">尚無照片</span>';
+      label.textContent = s.photo ? '換一張' : '選擇照片';
+      del.hidden = !s.photo;
+    }
+    inp.addEventListener('change', function () {
+      var file = inp.files && inp.files[0];
+      inp.value = '';
+      if (!file) return;
+      UI.shrinkImage(file, 1280, 0.85).then(function (dataUrl) {
+        s.photo = dataUrl;
+        show();
+      }, function () { UI.toast('這張照片無法讀取，請換一張', 'bad'); });
+    });
+    del.onclick = function () { s.photo = ''; show(); };
+  },
+
   calc: function () {
     var s = this.state;
     var cfg = App.data.config;
@@ -296,6 +335,7 @@ App.pages.produce = {
       }).join('、') || '無') + '<br>' +
       '總成本 ' + UI.money(c.total) + '，每' + UI.esc(unit) + ' ' + UI.cost(c.unit) +
       (isHalf ? '' : '<br>定價 ' + UI.money(price) + '，狀態：' + s.status) +
+      (s.photo || s.photo_url ? '<br>照片：已選擇，會一起上傳' : '') +
       (!isHalf && price < c.unit ? '<div class="warn mt">定價低於每' + UI.esc(unit) + '成本 ' + UI.cost(c.unit) + '，賣出會虧本。</div>' : '') +
       (short.length ? '<div class="err mt">庫存不足：' + short.map(function (l) { return UI.esc(App.compInfo(l.component_type, l.component_id).name); }).join('、') +
         '<br>仍可儲存，庫存會變成負數，請記得補登進貨。</div>' : '');
@@ -306,12 +346,29 @@ App.pages.produce = {
         serial: s.serial.trim() || undefined, category: p ? undefined : (s.category || undefined),
         qty: s.qty, hours: s.hours || 0, finished_date: s.date, note: s.note,
         price: isHalf ? 0 : price, work_status: s.status, order_id: s.order && !isHalf ? s.order.order_id : undefined,
+        photo_url: Api.mode === 'mock' ? (s.photo_url.trim() || undefined) : undefined,
         items: s.lines.filter(function (l) { return UI.n(l.qty) > 0; }).map(function (l) {
           return { component_type: l.component_type, component_id: l.component_id, qty: l.qty };
         })
       }).then(function (w) {
-        UI.toast((w.serial || w.work_id) + ' ' + w.name + ' × ' + UI.qty(w.qty) + ' 完成，每' + unit + '成本 ' + UI.cost(w.unit_cost), 'ok');
-        location.replace(s.order && !isHalf ? '#/order/' + encodeURIComponent(s.order.order_id) : (isHalf ? '#/recipes' : '#/sales'));
+        var msg = (w.serial || w.work_id) + ' ' + w.name + ' × ' + UI.qty(w.qty) + ' 完成，每' + unit + '成本 ' + UI.cost(w.unit_cost);
+        var next = s.order && !isHalf ? '#/order/' + encodeURIComponent(s.order.order_id) : (isHalf ? '#/recipes' : '#/sales');
+        if (!s.photo || Api.mode === 'mock') {
+          UI.toast(msg, 'ok');
+          location.replace(next);
+          return;
+        }
+        // 生產已存好，再上傳照片；照片失敗不影響生產紀錄
+        UI.busy(true);
+        Api.call('photo.upload', { kind: 'work', id: w.work_id, data: s.photo, mime: 'image/jpeg' }).then(function () {
+          UI.busy(false);
+          UI.toast(msg + '，照片已上傳', 'ok');
+          location.replace(next);
+        }, function (e) {
+          UI.busy(false);
+          UI.toast('生產已儲存，但照片上傳失敗：' + e.message + '。請到「紀錄」補傳', 'bad');
+          location.replace(next);
+        });
       });
     });
   }
